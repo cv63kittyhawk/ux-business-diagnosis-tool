@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>営業用 経営・UX診断ツール</title>
+<style>
+body { font-family:sans-serif; background:#0f172a; color:#fff; padding:20px; }
+.container { max-width:800px; margin:auto; }
+.card { background:#1e293b; padding:20px; border-radius:12px; margin-bottom:20px; }
+button { padding:12px; margin:5px 0; width:100%; border:none; border-radius:8px; cursor:pointer;}
+.yes { background:#22c55e; }
+.no { background:#ef4444; }
+.next { background:#3b82f6; }
+textarea,input { width:100%; padding:8px; margin:5px 0; border-radius:6px; border:none;}
+.hidden { display:none; }
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<!-- ① クライアント入力 -->
+<div class="card" id="clientForm">
+<h2>クライアント情報</h2>
+<input id="company" placeholder="会社名">
+<input id="person" placeholder="担当者名">
+<textarea id="issue" placeholder="現在の課題"></textarea>
+<button class="next" onclick="start()">診断スタート</button>
+</div>
+
+<!-- ② 診断 -->
+<div class="card hidden" id="diagnosis">
+<h2 id="qText"></h2>
+
+<button class="yes" onclick="answer(true)">YES</button>
+<button class="no" onclick="answer(false)">NO</button>
+
+<textarea id="memo" placeholder="営業メモ"></textarea>
+
+<p id="progress"></p>
+</div>
+
+<!-- ③ 結果 -->
+<div class="card hidden" id="result"></div>
+
+</div>
+
+<script>
+let qIndex = 0;
+let answers = [];
+let memos = [];
+
+let scores = {
+  traffic:20,
+  value:20,
+  clarity:20,
+  conversion:20,
+  retention:20
+};
+
+const questions = [
+{q:"直近3ヶ月で新規問い合わせはありましたか？", no:{traffic:-10}},
+{q:"流入経路を把握していますか？", no:{traffic:-6}},
+{q:"他社と比較されたことはありますか？", no:{value:-6}},
+{q:"価格が高いと言われたことはありますか？", yes:{value:-8}},
+{q:"サービス内容について説明を求められますか？", yes:{clarity:-8}},
+{q:"初回説明で理解されないことがありますか？", yes:{clarity:-6}},
+{q:"問い合わせ後に成約しないことがありますか？", yes:{conversion:-8}},
+{q:"フォーム途中離脱はありますか？", yes:{conversion:-6}},
+{q:"リピートしない顧客が多いですか？", yes:{retention:-8}},
+{q:"利用後フォローをしていますか？", no:{retention:-6}}
+];
+
+function start(){
+  document.getElementById("clientForm").classList.add("hidden");
+  document.getElementById("diagnosis").classList.remove("hidden");
+  showQ();
+}
+
+function showQ(){
+  document.getElementById("qText").innerText = questions[qIndex].q;
+  document.getElementById("progress").innerText = (qIndex+1)+"/"+questions.length;
+}
+
+function answer(val){
+  let q = questions[qIndex];
+
+  if(val && q.yes){
+    for(let k in q.yes){ scores[k]+=q.yes[k]; }
+  }
+  if(!val && q.no){
+    for(let k in q.no){ scores[k]+=q.no[k]; }
+  }
+
+  answers.push(val);
+  memos.push(document.getElementById("memo").value);
+  document.getElementById("memo").value="";
+
+  qIndex++;
+
+  if(qIndex < questions.length){
+    showQ();
+  } else {
+    showResult();
+  }
+}
+
+function showResult(){
+  document.getElementById("diagnosis").classList.add("hidden");
+  document.getElementById("result").classList.remove("hidden");
+
+  let total = Object.values(scores).reduce((a,b)=>a+b);
+
+  let worst = Object.entries(scores).sort((a,b)=>a[1]-b[1])[0][0];
+
+  let html = `
+  <h2>診断結果</h2>
+
+  <p>会社：${document.getElementById("company").value}</p>
+  <p>担当：${document.getElementById("person").value}</p>
+
+  <h3>総合スコア：${total}/100</h3>
+
+  <h3>スコア内訳</h3>
+  <ul>
+    <li>集客：${scores.traffic}</li>
+    <li>価値：${scores.value}</li>
+    <li>理解：${scores.clarity}</li>
+    <li>導線：${scores.conversion}</li>
+    <li>継続：${scores.retention}</li>
+  </ul>
+
+  <h3>最優先課題：${worst}</h3>
+
+  <h3>提案</h3>
+  <p>${proposal(worst)}</p>
+
+  <h3>営業メモ</h3>
+  <ul>${memos.map(m=>`<li>${m}</li>`).join("")}</ul>
+
+  <button onclick="print()">PDF出力</button>
+  <button onclick="contact()">問い合わせ導線</button>
+  `;
+
+  document.getElementById("result").innerHTML = html;
+}
+
+function proposal(type){
+  if(type==="traffic"){
+    return "集客改善（広告・SEO・LP設計）を優先";
+  }
+  if(type==="value"){
+    return "価値訴求とコンセプト再設計";
+  }
+  if(type==="clarity"){
+    return "情報設計とUI改善";
+  }
+  if(type==="conversion"){
+    return "CTA・導線最適化";
+  }
+  if(type==="retention"){
+    return "CRM・継続設計改善";
+  }
+}
+
+function contact(){
+  window.location.href="https://your-site.com";
+}
+</script>
+</body>
+</html>
